@@ -30,6 +30,11 @@ except Exception as e:
     st.error(f"File 'model_cifar10.h5' belum ada atau gagal dimuat: {e}")
     st.stop()
 
+mode_prep = st.selectbox(
+    "Mode Preprocessing Input",
+    ["Normalisasi / 255.0 (0 - 1)", "MobileNetV2 preprocess_input (-1 - 1)"]
+)
+
 uploaded_file = st.file_uploader("Upload gambar (JPG/PNG)", type=["jpg", "jpeg", "png"])
 
 if uploaded_file is not None:
@@ -39,11 +44,19 @@ if uploaded_file is not None:
     if st.button("Prediksi Gambar", type="primary"):
         img_resized = img.resize((96, 96))
         img_array = np.array(img_resized, dtype=np.float32)
-        img_batch = np.expand_dims(img_array, axis=0)
+
+        if mode_prep.startswith("Normalisasi"):
+            img_processed = img_array / 255.0
+        else:
+            img_processed = tf.keras.applications.mobilenet_v2.preprocess_input(img_array.copy())
+
+        img_batch = np.expand_dims(img_processed, axis=0)
 
         pred = model.predict(img_batch, verbose=0)
-        idx_kelas = int(np.argmax(pred[0]))
-        confidence = float(np.max(pred[0])) * 100
+        probs = pred[0]
+        idx_kelas = int(np.argmax(probs))
+        confidence = float(np.max(probs)) * 100
 
         st.success(f"Hasil Prediksi: **{KELAS_CIFAR10[idx_kelas]}**")
         st.info(f"Tingkat Keyakinan (Confidence): **{confidence:.2f}%**")
+
